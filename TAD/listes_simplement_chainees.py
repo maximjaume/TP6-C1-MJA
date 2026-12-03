@@ -1,504 +1,383 @@
 #! /usr/bin/env python3
 
-"""Listes simplement chaînées
-NOTE : module mis à jour avec la possibilité d'indiquer une fonction d'affichage 
-pour une cellule et sa légende lors de la création de la liste 
-TODO : compléter les fonctions de rappel fn_afficher_legende_simple(data) et fn_afficher_data_simple(indice,data)
+"""
+Implémentation du tri fusion de listes pythons et de listes chaînées
 """
 
-class Cellule:
-    def __init__(self, val, suiv=None):
-        self.valeur = val   
-        self.suivant = suiv
+import random
+import math
+import sys
+import time
+from TAD.listes_simplement_chainees import *
+from igdb import *
+from my_plot import *
 
-class ListeChainee:
+nb_comparaisons = 0
+nb_affectations = 0
+nb_comparaisons_listes = 0
+nb_affectations_listes = 0
+
+def init_list_aleatoire(taille) : 
+    """initialise une liste de taille entiers aléatoirement """
+    L = []
+    for i in range(taille):
+        L.append(random.randint(1,taille))
+    return L
+
+def comparer_generique(e1,e2,cle=None): 
+    """ Renvoie une valeur positive si e1>=e2
+    On peut se contenter de renvoyer e1-e2 : en effet si e1>=e2; e1-e2>=0
+    NB : attention à la nature du champ ! 
+    On peut comparer des chaines avec les opérateurs habituels, 
+    mais on ne peut pas en faire la soustraction... 
+    Si cle est None, on compare directement les elements """
+
+    if cle is None : 
+        valeur1, valeur2 = e1, e2
+    else : 
+        valeur1, valeur2 = e1[cle], e2[cle]
+    if valeur1 < valeur2:
+        return -1
+    if valeur1 > valeur2:
+        return 1
+    return 0
+
+def comparer_ids(e1, e2):
+    """Comparer deux jeux à partir de leur champ id_jeu"""
+    if e1["id_jeu"] < e2["id_jeu"]:
+        return -1
+    elif e1["id_jeu"] > e2["id_jeu"]:
+        return 1
+    else:
+        return 0
+
+
+def comparer_annees(e1, e2):
+    """Comparer deux jeux à partir de leur champ annee"""
+    if e1["annee"] < e2["annee"]:
+        return -1
+    elif e1["annee"] > e2["annee"]:
+        return 1
+    else:
+        return 0
+
+
+def comparer_mois(e1, e2):
+    """Comparer deux jeux à partir de leur champ mois"""
+    if e1["mois"] < e2["mois"]:
+        return -1
+    elif e1["mois"] > e2["mois"]:
+        return 1
+    else:
+        return 0
+
+
+def comparer_noms(e1, e2):
+    """Comparer deux jeux à partir de leur champ nom_jeu"""
+    nom1 = e1["nom_jeu"].lower()
+    nom2 = e2["nom_jeu"].lower()
+
+    if nom1 < nom2:
+        return -1
+    elif nom1 > nom2:
+        return 1
+    else:
+        return 0
+
     
-    def __init__(self, n="L_inconnue", fn_afficher_legende = None, fn_afficher_data = None):
-        self.tete = None
-        self.nom = n 
-        if fn_afficher_legende is not None: 
-            self.fn_afficher_legende = fn_afficher_legende
-        else : 
-            self.fn_afficher_legende = lambda val : None
+################# TRI FUSION DE LISTES PYTHON ################# 
 
-        if fn_afficher_data is not None: 
-            self.fn_afficher_data = fn_afficher_data
-        else : 
-            self.fn_afficher_data = lambda ind,val : print(val,end = " -> ")
+def est_triee(L,fn_comparaison):
+    """Renvoie True si la liste Python est triée par ordre croissant."""
+    return all(fn_comparaison(L[i - 1], L[i]) <= 0 for i in range(1, len(L)))
         
-    @staticmethod
-    def val_or_none(s):
-        if s is None : return "None"
-        else : return s.valeur
+def tri_fusion(T, debut, fin,fn_comparaison): 
+    # TODO : rien à faire
 
-    def changer_nom(self,n): 
-        self.nom = n
-    
-    def presenter_nom(self,msg, end=""): 
-        # affiche un message suivi de <Nom> :
-        print(f"{msg}{self.nom} : ", end=end)
+    if (debut < fin) :
+        milieu = (debut + fin)//2
+        tri_fusion(T, debut, milieu,fn_comparaison)
+        tri_fusion(T, milieu + 1, fin,fn_comparaison)
+        fusionner(T, debut, milieu, fin,fn_comparaison)
 
-    def est_vide(self):
-        return self.tete is None
-    
-    # Nombre de cellules en version itérative
-    def longueur(self):
-        if self.tete is None: 
-            return 0
-        else : 
-            taille=0
-            cell = self.tete
-            while (cell is not None) : 
-                taille += 1
-                cell = cell.suivant
-            return taille
+def fusionner(T, d, m, f,fn_comparaison):
 
-    # Nombre de cellules en version récursive
-    def longueur_recursif(self):
-        def longueur_rec(cell): 
-            # ordre de la récurrence ?  Le nombre de mailles de la liste
-            # cas de base ? Cellule None
-            if cell is None:
-                return 0
-            else :  # cas général ?
-                return 1 + longueur_rec(cell.suivant)
-                
-        if self.tete is None: 
-            return 0
-        else :
-            return longueur_rec(self.tete)   
-    
-    def afficher(self):
-        self.presenter_nom("","\n")
-        if self.tete is None: 
-            print("vide !")
-        else:            
-            courant = self.tete
-            indice=0             
-            self.fn_afficher_legende(courant.valeur)
-            while courant is not None:
-                indice += 1
-                self.fn_afficher_data(indice, courant.valeur)                
-                courant = courant.suivant
-            print("None")
+    global nb_affectations
+    global nb_comparaisons
 
-    def afficher_recursif(self):
-        def afficher_aux(indice, cell) : 
-            # ordre de la récurrence ? Nombre de cellules 
-            # cas de base ? Cellule None
-            if cell is None: 
-                print("None")
-            else : # cas général ?                
-                self.fn_afficher_data(indice, cell.valeur)
-                afficher_aux(indice+1, cell.suivant)
-
-        self.presenter_nom("","\n")
-        if self.tete is None: 
-            print("Liste vide !")
+    aux = T[d:f+1].copy() 				    # Copie des éléments à fusionner
+    nb_affectations += len(aux)
+    i = 0
+    j = m - d + 1
+    k = 0
+    while i <= m - d and j <= f - d: 		# Fusion des deux parties triées
+        nb_comparaisons += 1
+        if  fn_comparaison(aux[i],aux[j]) <= 0:		
+            T[d + k] = aux[i]; i += 1		# aux[i] est plus petit : on le place dans t
+            nb_affectations += 1
         else:
-            self.fn_afficher_legende(self.tete.valeur)
-            afficher_aux(0,self.tete)
+            T[d + k] = aux[j] ; j += 1		# aux[j] est plus petit : on le place dans t
+            nb_affectations += 1
+        k += 1
 
-    def cellule_tete(self):
-        return self.tete
+    while i <= m - d:					    # Recopie des éléments restants de la partie gauche
+        T[d+k] = aux[i]; i += 1; k += 1; nb_affectations += 1
 
-    def cellule_queue(self) :
-        cell = self.tete
-        if cell is None :
-            return None
-        else : 
-            while cell.suivant is not None:  
-                cell = cell.suivant
-            return cell
-        
-    def acces(self, i):
-        if self.tete is None: 
-            return None
-        else : 
-            index = 0
-            cell = self.tete
-            while (index != i) and (cell is not None) :
-                index += 1 
-                cell = cell.suivant
-            if index == i : return cell 
-            else : return None  
+    while j <= f - d:					    # Recopie des éléments restants de la partie droite
+        T[d+k] = aux[j]; j += 1; k += 1; nb_affectations += 1
 
-    def rechercher(self,val): 
-        # renvoie la première occurence ou None 
-        # Liste × Élément → Cellule
-        if self.tete is None: 
-            return None
-        else : 
-            cell = self.tete
-            while  (cell is not None) and (cell.valeur != val) :
-                cell = cell.suivant
-            if cell is None : return None 
-            else : return cell    
+################# TRI FUSION DE LISTES CHAINEES ################# 
 
-    def inserer_position(self, i, val) : 
-        #Liste × int × Élément → None
+def liste_est_triee(L,fn_comparaison):
+    """Renvoie True si une liste chaînée (ou son premier maillon) est triée."""
+    cell = getattr(L, "tete", L)
+    while cell is not None and cell.suivant is not None:
+        if fn_comparaison(cell.valeur, cell.suivant.valeur) > 0:
+            return False
+        cell = cell.suivant
+    return True
 
-        if i <= 0 : 
-            # On insère en tête
-            self.inserer_tete(val)
-        else : 
-            # On insère dans la liste 
-            cell_precedente = self.acces(i-1)
-            if cell_precedente is None: 
-                # On insère en queue 
-                self.inserer_queue(val)
-            else : 
-                nouvelle = Cellule(val,cell_precedente.suivant)
-                cell_precedente.suivant = nouvelle
+def creer_liste_chainee(L, nom, fn_legende, fn_data) :
+    """ Insère les éléments d'une liste python dans une liste chainée, en gardant le même ordre. 
+    On insère donc en tête dans la liste chainee en commençant par la fin de la liste python """
 
-    def inserer_tete(self, val):
-        nouvelle = Cellule(val, self.tete) 
-        self.tete = nouvelle
+    # TODO: rien à faire
 
-    def inserer_queue(self, val):
-        nouvelle = Cellule(val)
+    LC = ListeChainee(nom, fn_legende, fn_data)
+    for e in range(len(L)-1,-1,-1): 
+        LC.inserer_tete(L[e])
+    return LC
 
-        # On n'a pas de pointeur sur la queue, on doit trouver la dernière maille pour la chainer avec nouvelle
-        lastM = self.tete
-        if lastM is None: 
-            self.tete = nouvelle
-        else : 
-            while lastM.suivant is not None: 
-                lastM = lastM.suivant
-            # ici lastM dénote la dernière cellule ! 
-            lastM.suivant = nouvelle
+def milieu(cell) : 
+    """ Renvoie un pointeur vers le milieu de la liste chainée """
+    global nb_affectations_listes
+    if cell is None:
+        return None
+    lent = cell
+    rapide = cell.suivant
+        # nb_affectations_listes += 1
 
-    def inserer_queue_recursif(self, val):
-        def inserer_queue_aux(cell, val) : 
-            if cell.suivant is None : 
-                cell.suivant = Cellule(val)
-            else : 
-                inserer_queue_aux(cell.suivant, val)
-        if self.tete is not None : 
-            inserer_queue_aux(self.tete, val)
-        else : 
-            self.tete = Cellule(val)
+    while rapide is not None and rapide.suivant is not None: 
+        # nb_affectations_listes += 2
+        lent = lent.suivant
+        rapide = rapide.suivant.suivant
 
-    def inserer_avant(self, cell, val) : 
-        # Cellule × Élément → None
-        if cell is not None:
-            if cell is self.tete : 
-                self.tete = Cellule(val,cell)
-            else :
-                # Il faut trouver la cellule precedent cell 
-                cell_precedente = self.tete
-                while  (cell_precedente is not None) and (cell_precedente.suivant is not cell) :
-                    cell_precedente = cell_precedente.suivant
-                if cell_precedente is not None :
-                    if cell_precedente.suivant is cell :
-                        cell_precedente.suivant = Cellule(val,cell)
+    return lent
 
-    def inserer_apres(self, cell, val) : 
-        # Cellule × Élément → None
-        if cell is not None: 
-            cell.suivant = Cellule(val,cell.suivant)
+def tri_fusion_liste_chainee(tete,fn_comparaison,fn_fusion=None):
+    """Trie une liste chaînée; fn_fusion choisit la fusion récursive ou itérative."""
 
-    def supprimer_position(self, i) : 
-        # Liste × int → None   
-        if i <= 0 : 
-            # On supprime en tête
-            self.supprimer_tete()
-        else : 
-            # On supprime dans la liste apres la cellule d'indice i-1
-            cell_precedente = self.acces(i-1)
-            if cell_precedente is not None:
-                if cell_precedente.suivant is not None:
-                    cell_precedente.suivant = cell_precedente.suivant.suivant
-                # else : # La position i n'existe pas : rien à faire  
-            # else : # Rien à supprimer 
+    # TODO: rien à faire 
+
+    global nb_affectations_listes
+    global nb_comparaisons_listes
+
+    if fn_fusion is None:
+        fn_fusion = fusionner_listes_chainees_rec
+
+    if tete is not None and tete.suivant is not None: 
+        # Au moins deux cellules : on peut trouver un milieu
+        m = milieu(tete)
+
+        # On coupe en deux à partir du milieu
+        droite = m.suivant
+        m.suivant = None 
+        nb_affectations_listes += 1 
+
+        # On trie récursivement chaque liste 
+        gauche = tri_fusion_liste_chainee(tete,fn_comparaison,fn_fusion)
+        droite = tri_fusion_liste_chainee(droite,fn_comparaison,fn_fusion)
+        return fn_fusion(gauche,droite,fn_comparaison)
+    else : 
+        return tete
+
+def fusionner_listes_chainees_rec(cell1,cell2,fn_comparaison):
+    """ TODO : Fusionner deux listes triées pour produire une liste globalement triée
+    De manière récursive ! """
+
+    global nb_comparaisons_listes
+    global nb_affectations_listes
+
+    if cell1 is None:
+        return cell2
+    if cell2 is None:
+        return cell1
+    nb_comparaisons_listes += 1
+    if fn_comparaison(cell1.valeur, cell2.valeur) <= 0:
+        cell1.suivant = fusionner_listes_chainees_rec(cell1.suivant, cell2, fn_comparaison)
+        nb_affectations_listes += 1
+        return cell1
+    cell2.suivant = fusionner_listes_chainees_rec(cell1, cell2.suivant, fn_comparaison)
+    nb_affectations_listes += 1
+    return cell2
 
 
-    def supprimer_tete(self):      
-        if self.tete is not None: 
-            seconde = self.tete.suivant
-            self.tete = seconde
+def fusionner_listes_chainees(cell1, cell2,fn_comparaison):
+    """ TODO: Fusionner deux listes chaînées triées pour produire une liste globalement triée
+    De manière itérative ! """
+
+    global nb_comparaisons_listes
+    global nb_affectations_listes
+
+    if cell1 is None:
+        return cell2
+    if cell2 is None:
+        return cell1
+
+    nb_comparaisons_listes += 1
+    if fn_comparaison(cell1.valeur, cell2.valeur) <= 0:
+        tete = fin = cell1
+        cell1 = cell1.suivant
+    else:
+        tete = fin = cell2
+        cell2 = cell2.suivant
+    while cell1 is not None and cell2 is not None:
+        nb_comparaisons_listes += 1
+        if fn_comparaison(cell1.valeur, cell2.valeur) <= 0:
+            fin.suivant = cell1
+            cell1 = cell1.suivant
+        else:
+            fin.suivant = cell2
+            cell2 = cell2.suivant
+        fin = fin.suivant
+        nb_affectations_listes += 1
+    fin.suivant = cell1 if cell1 is not None else cell2
+    nb_affectations_listes += 1
+    return tete
 
 
-    def supprimer_queue(self):      
-        if self.tete is not None :
-            avantLastM = self.tete
-            if avantLastM.suivant is None : # il n'y avait qu'une seule cellule : on la supprime
-                self.tete = None 
-            else :
-                lastM = avantLastM.suivant 
-                while lastM.suivant is not None: 
-                    avantLastM = lastM
-                    lastM = lastM.suivant
-                # ici lastM dénote la dernière cellule qu'il faut supprimer !
-                avantLastM.suivant = None
+################# BENCHMARK ################# 
+
+def benchmark(L, nom_liste, taille_max,nombre_pas=20, fn_comparaison=None,
+              fn_fusion_liste= None):
+    """Mesure les performances des fonctions `tri_fusion` sur les données de la liste python L """
     
-    def supprimer_queue_recursif(self):
-        def supprimer_queue_aux(avantCell, cell): 
-            # Hyp : avantCell n'est pas none
-            if cell.suivant is not None: 
-                supprimer_queue_aux(avantCell.suivant, cell.suivant)
-            else : 
-                # cell.suivant est None, donc cell est la dernière cellule qu'il faut supprimer
-                avantCell.suivant = None
-        
-        if self.tete is not None :
-            if self.tete.suivant is None : # il n'y avait qu'une seule cellule : on la supprime
-                self.tete = None 
-            else :
-                # self.tete et self.tete.suivant ne sont pas nuls
-                supprimer_queue_aux(self.tete, self.tete.suivant)
+    global nb_affectations
+    global nb_comparaisons
+    global nb_affectations_listes
+    global nb_comparaisons_listes
+
+    if len(L) < taille_max : 
+        sys.stderr.write("La liste fournie est trop petite !\n")
+        return 
+
+    if fn_comparaison is None: 
+        fn_comparaison = comparer_generique
+    if fn_fusion_liste is None:
+        fn_fusion_liste = fusionner_listes_chainees_rec
+
+    pas = max(1,taille_max//nombre_pas)
+    values_abs = []
+    values_ord_comparaisons = []
+    values_ord_affectations = []
+    values_ord_duree = []
+    values_ord_comparaisons_listes = []
+    values_ord_affectations_listes = []
+    values_ord_duree_listes = []
+    nombre_essais = 1   # On peut faire plusieurs essais si chaque essai est différent, mais ce n'est pas le cas ici 
+
+    for n in range(1,taille_max+1, pas):
+        nb_affectations = 0
+        nb_comparaisons = 0
+        nb_affectations_listes = 0
+        nb_comparaisons_listes = 0
+        duree = 0
+        duree_listes = 0
+        for essai in range(0,nombre_essais):
+            L1 = L[:n].copy()
+            L2 = creer_liste_chainee(L1,nom_liste, afficher_legende_tabulaire, afficher_data_tabulaire)
+            debut = time.perf_counter()
+            tri_fusion(L1, 0, n-1,fn_comparaison)
+            fin = time.perf_counter()
+            duree += 1000 * (fin - debut)
+
+            debut = time.perf_counter()
+            L2.tete = tri_fusion_liste_chainee(L2.tete, fn_comparaison, fn_fusion_liste)
+            fin = time.perf_counter()
+            duree_listes += 1000 * (fin - debut)
+            
+        values_abs.append(n)
+        values_ord_duree.append(duree/ nombre_essais)
+        values_ord_duree_listes.append(duree_listes/ nombre_essais)
+        values_ord_comparaisons.append(nb_comparaisons/ nombre_essais)
+        values_ord_affectations.append(nb_affectations/ nombre_essais)
+        values_ord_comparaisons_listes.append(nb_comparaisons_listes/ nombre_essais)
+        values_ord_affectations_listes.append(nb_affectations_listes/ nombre_essais)
+
+    add_plot(values_abs,values_ord_comparaisons, "Tri fusion : comparaisons","*")
+    add_plot(values_abs,values_ord_affectations, "Tri fusion : affectations","*")
+    add_plot(values_abs,values_ord_comparaisons_listes, "Tri fusion de listes : comparaisons","+")
+    add_plot(values_abs,values_ord_affectations_listes, "Tri fusion de listes : affectations","+")
+
+    values_abs = []
+    values_ord = []
+    for n in range(1,taille_max+1, pas):
+        values_abs.append(n)
+        values_ord.append( n  * math.log2(n))
+    add_plot(values_abs,values_ord, "n x Log2(n)","")
+
+    nom_fichier = "".join(c if c.isalnum() or c in "-_" else "_" for c in nom_liste)
+    write_plot("fusion_" + nom_fichier + ".png","taille liste à trier", "comparaisons|reorganisations", "Complexité du tri fusion pour la liste '" + nom_liste+"'")
+
+    add_plot(values_abs,values_ord_duree, "Tri fusion : duree","*")
+    add_plot(values_abs,values_ord_duree_listes, "Tri fusion de listes : duree","+")
+    write_plot("durees_fusion_" + nom_fichier + ".png","taille liste à trier", "durée (ms)", "Tri fusion pour la liste '" + nom_liste+"'")
 
-
-def afficher_legende_simple(data) :
-    """ TODO : Afficher “affichage par callback” """
-    pass
-
-def afficher_data_simple(indice,data): 
-    """ TODO : Afficher ‘(indice) data ->’ """
-    pass
-
-def tests():
-
-    print("\n========== TESTS DES LISTES SIMPLEMENT CHAÎNÉES ==========")
-
-    # --------------------------------------------------
-    # 1. Création et initialisation
-    # --------------------------------------------------
-    print("\n--- 1. CRÉATION DES LISTES ---")
-
-    L = ListeChainee("L") # TODO : passer les fonctions d'affichage en paramètre des constructeurs"
-    L1 = ListeChainee("L1")
-    L2 = ListeChainee("L2")
-
-    L.inserer_tete(10)
-    L.inserer_tete(20)
-    L.inserer_tete(30)
-
-    L1.inserer_tete(10)
-
-    L.afficher()
-    L1.afficher()
-    L2.afficher()
-
-    # --------------------------------------------------
-    # 2. Tests des insertions en position
-    # --------------------------------------------------
-
-    print("\n--- 2. INSERTIONS EN POSITION ---")
-
-    L1.inserer_position(0, 5)
-    L1.afficher()
-
-    L1.inserer_position(2, 15)
-    L1.afficher()
-
-    L1.inserer_position(3, 20)
-    L1.afficher()
-
-    # Insertion à une position supérieure à la longueur
-    L1.inserer_position(10, 25)
-    L1.afficher()
-
-    # --------------------------------------------------
-    # 3. Tests de acces()
-    # --------------------------------------------------
-
-    print("\n--- 3. ACCÈS AUX CELLULES ---")
-
-    for i in [-1, 0, 1, 2, 3, 10]:
-        L.presenter_nom(f"Cellule d'indice {i} ")
-        print(ListeChainee.val_or_none(L.acces(i)))
-
-    # --------------------------------------------------
-    # 4. Tests de rechercher()
-    # --------------------------------------------------
-
-    print("\n--- 4. RECHERCHE D'UNE VALEUR ---")
-
-    for val in [0, 10, 20, 30, 2, 3]:
-        L.presenter_nom(f"Recherche de {val} ")
-        print(ListeChainee.val_or_none(L.rechercher(val)))
-
-    # --------------------------------------------------
-    # 5. Tests des longueurs et affichages
-    # --------------------------------------------------
-
-    print("\n--- 5. LONGUEUR ET AFFICHAGE ---")
-
-    for liste in [L, L1, L2]:
-        liste.afficher()
-        liste.afficher_recursif()
-
-        liste.presenter_nom("Longueur itérative ")
-        print(liste.longueur())
-
-        liste.presenter_nom("Longueur récursive ")
-        print(liste.longueur_recursif())
-
-    # --------------------------------------------------
-    # 6. Tests d'insertion avant et après une cellule
-    # --------------------------------------------------
-
-    print("\n--- 6. INSERTIONS AVANT ET APRÈS ---")
-
-    L3 = ListeChainee("L3")
-
-    for val in [10, 20, 30]:
-        L3.inserer_queue(val)
-
-    L3.afficher()
-
-    # Avant la tête
-    L3.inserer_avant(L3.cellule_tete(), 5)
-    L3.afficher()
-
-    # Avant une cellule du milieu
-    L3.inserer_avant(L3.acces(2), 15)
-    L3.afficher()
-
-    # Après une cellule du milieu
-    L3.inserer_apres(L3.acces(2), 17)
-    L3.afficher()
-
-    # Après la queue
-    L3.inserer_apres(L3.cellule_queue(), 40)
-    L3.afficher()
-
-    # --------------------------------------------------
-    # 7. Tests de suppression en position
-    # --------------------------------------------------
-
-    print("\n--- 7. SUPPRESSIONS EN POSITION ---")
-
-    L4 = ListeChainee("L4")
-
-    for val in [10, 20, 30, 40, 50]:
-        L4.inserer_queue(val)
-
-    L4.afficher()
-
-    # Suppression en tête
-    L4.supprimer_position(0)
-    L4.afficher()
-
-    # Suppression au milieu
-    L4.supprimer_position(1)
-    L4.afficher()
-
-    # Suppression en queue
-    L4.supprimer_position(2)
-    L4.afficher()
-
-    # Suppression à une position inexistante
-    L4.supprimer_position(10)
-    L4.afficher()
-
-    # Suppression de tous les éléments restants
-    L4.supprimer_position(0)
-    L4.supprimer_position(0)
-    L4.afficher()
-
-    # --------------------------------------------------
-    # 8. Tests de suppression en tête et en queue
-    # --------------------------------------------------
-
-    print("\n--- 8. SUPPRESSIONS EN TÊTE ET EN QUEUE ---")
-
-    L5 = ListeChainee("L5")
-
-    # Suppression dans une liste vide
-    L5.supprimer_tete()
-    L5.supprimer_queue()
-    L5.afficher()
-
-    # Suppression de l'unique élément par la queue
-    L5.inserer_tete(100)
-    L5.supprimer_queue()
-    L5.afficher()
-
-    # Réinsertion après vidage
-    L5.inserer_queue(200)
-    L5.afficher()
-
-    # Suppression de l'unique élément par la tête
-    L5.supprimer_tete()
-    L5.afficher()
-
-    # --------------------------------------------------
-    # 9. Tests des insertions en tête et en queue
-    # --------------------------------------------------
-
-    print("\n--- 9. INSERTIONS EN TÊTE ET EN QUEUE ---")
-
-    L6 = ListeChainee("L6")
-
-    L6.inserer_tete(10)
-    L6.afficher()
-
-    L6.inserer_tete(20)
-    L6.afficher()
-
-    L6.inserer_queue(30)
-    L6.afficher()
-
-    L6.inserer_queue(40)
-    L6.afficher()
-
-    # --------------------------------------------------
-    # 10. Tests des versions récursives
-    # --------------------------------------------------
-
-    print("\n--- 10. INSERTIONS ET SUPPRESSIONS RÉCURSIVES ---")
-
-    L7 = ListeChainee("L7")
-
-    # Insertion récursive en queue
-    L7.inserer_queue_recursif(10)
-    L7.afficher()
-
-    L7.inserer_queue_recursif(20)
-    L7.afficher()
-
-    L7.inserer_queue_recursif(30)
-    L7.afficher()
-
-    # Suppression récursive en queue
-    L7.supprimer_queue_recursif()
-    L7.afficher()
-
-    L7.supprimer_queue_recursif()
-    L7.afficher()
-
-    L7.supprimer_queue_recursif()
-    L7.afficher()
-
-    # Suppression récursive dans une liste vide
-    L7.supprimer_queue_recursif()
-    L7.afficher()
-
-    # Réinsertion après vidage
-    L7.inserer_queue_recursif(100)
-    L7.afficher()
-
-    L7.inserer_queue_recursif(200)
-    L7.afficher()
-
-    # --------------------------------------------------
-    # 11. Tests complémentaires de cellule_tete et cellule_queue
-    # --------------------------------------------------
-
-    print("\n--- 11. TÊTE ET QUEUE ---")
-
-    for liste in [L, L1, L2, L3, L4, L5, L6, L7]:
-
-        liste.presenter_nom("Cellule de tête ")
-        print(ListeChainee.val_or_none(liste.cellule_tete()))
-
-        liste.presenter_nom("Cellule de queue ")
-        print(ListeChainee.val_or_none(liste.cellule_queue()))
-
-    print("\n========== FIN DES TESTS ==========")
 
 
 if __name__ == "__main__":
-    tests()
+    
+    # Partie 1 : tri fusion de listes d'entiers python  #################
+    # 1) ajouter à tri_fusion le comptage des opérations et comparaisons
+    # 2) implémenter la fonction est_triee
+    # 3) tester et conclure en observant la courbe générée
+
+    taille = 10000
+    L = init_list_aleatoire(taille)
+    print("est trié ?", est_triee(L,comparer_generique))
+
+    nb_affectations = 0
+    nb_comparaisons = 0
+    tri_fusion(L, 0, len(L)-1,comparer_generique)
+
+    print("Affectations :", nb_affectations, "comparaisons : ", nb_comparaisons)
+    print("est trié ?", est_triee(L,comparer_generique))
+
+    benchmark(L, "liste d'entiers", taille,20) 
+    # on ne fournit pas de fonction de comparaison : comparer_generique sera utilisée
+
+    # Partie 2 : tests sur des listes python de jeux #################
+
+    #L = extraire_donnees("IGDB/jeux_consoles.csv", 10) # 10 éléments
+    #L = extraire_donnees("IGDB/jeux_consoles.csv") # toute la liste !
+    #L = extraire_donnees("IGDB/jeux_toutes_plateformes.csv", 10) # 10 éléments
+    #L = extraire_donnees("IGDB/jeux_toutes_plateformes.csv") # toute la liste !
+
+    #afficher_jeux_tabulaire(L)
+
+    # TODO : Comment la liste est-elle triée au départ ?
+    # trier pour déterminer si le tri est stable
+    # Quelle est la complexité pratique du tri des jeux ?
+
+
+    # Partie 3 : tri fusion de listes chainees #################
+
+    #L = extraire_donnees("IGDB/jeux_consoles.csv") # toute la liste !
+    #L = extraire_donnees("IGDB/jeux_toutes_plateformes.csv") # toute la liste !
+
+    #L2 = creer_liste_chainee(L, "Jeux console", afficher_legende_tabulaire, afficher_data_tabulaire)  # affichage tabulaire tronqué
+    #L2 = creer_liste_chainee(L, "Jeux console", afficher_legende_ligne, afficher_data_ligne) # affichage intégral sur une ligne 
+
+    #L2.afficher()
+
+    #L2.tete = tri_fusion_liste_chainee(L2.tete,comparer_mois)
+    #print("Liste est triée par mois ?", liste_est_triee(L2,comparer_mois))
+
+    #L2.tete = tri_fusion_liste_chainee(L2.tete,comparer_annees)
+    #print("Liste est triée par annee ?", liste_est_triee(L2,comparer_annees))
+    
+    #L2.afficher()
+
+    #i = int(input("Quel jeu souhaitez-vous afficher ? (saisir son indice, pas son id) > "))
+    #afficher_fiche(L2.acces(i).valeur)
+
